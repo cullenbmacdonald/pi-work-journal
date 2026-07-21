@@ -86,9 +86,16 @@ function loadConfig(cwd: string): WorkJournalConfig {
 	return { ...DEFAULT_CONFIG, ...globalConfig, ...projectConfig };
 }
 
+function getLocalIsoDate(date: Date): string {
+	const year = date.getFullYear();
+	const month = String(date.getMonth() + 1).padStart(2, "0");
+	const day = String(date.getDate()).padStart(2, "0");
+	return `${year}-${month}-${day}`;
+}
+
 function resolveFilename(pattern: string, dateString?: string): string {
 	const now = new Date();
-	const date = dateString ?? now.toISOString().split("T")[0];
+	const date = dateString ?? getLocalIsoDate(now);
 	const timestamp = now.toISOString().replace(/[:.]/g, "-");
 	return pattern.replace(/\{\{date\}\}/g, date).replace(/\{\{timestamp\}\}/g, timestamp);
 }
@@ -96,7 +103,7 @@ function resolveFilename(pattern: string, dateString?: string): string {
 function getDateString(dayOffset = 0): string {
 	const d = new Date();
 	d.setDate(d.getDate() + dayOffset);
-	return d.toISOString().split("T")[0];
+	return getLocalIsoDate(d);
 }
 
 function getTodayDateString(): string {
@@ -289,6 +296,20 @@ function extractMessageText(message: any): string {
 	return "";
 }
 
+function parseTimestampMs(primary: unknown, fallback?: unknown): number {
+	if (typeof primary === "number" && Number.isFinite(primary)) return primary;
+	if (typeof primary === "string") {
+		const parsed = new Date(primary).getTime();
+		if (Number.isFinite(parsed)) return parsed;
+	}
+	if (typeof fallback === "number" && Number.isFinite(fallback)) return fallback;
+	if (typeof fallback === "string") {
+		const parsed = new Date(fallback).getTime();
+		if (Number.isFinite(parsed)) return parsed;
+	}
+	return Number.NaN;
+}
+
 function getBranchMessages(ctx: ExtensionCommandContext): MessageSlice[] {
 	const entries = ctx.sessionManager.getBranch();
 	const messages: MessageSlice[] = [];
@@ -299,8 +320,7 @@ function getBranchMessages(ctx: ExtensionCommandContext): MessageSlice[] {
 		if (role !== "user" && role !== "assistant") continue;
 		const text = extractMessageText((entry as any).message);
 		if (!text) continue;
-		const ts = (entry as any).message?.timestamp;
-		const timestampMs = typeof ts === "number" ? ts : new Date((entry as any).timestamp).getTime();
+		const timestampMs = parseTimestampMs((entry as any).message?.timestamp, (entry as any).timestamp);
 		if (!Number.isFinite(timestampMs)) continue;
 		messages.push({ role, text, timestampMs });
 	}
@@ -375,11 +395,9 @@ function extractMessagesFromSessionFileInRange(filePath: string, startDate: stri
 		const text = extractMessageText(entry.message);
 		if (!text) continue;
 
-		const tsFromMessage = entry?.message?.timestamp;
-		const fallbackTs = new Date(entry?.timestamp).getTime();
-		const timestampMs = typeof tsFromMessage === "number" ? tsFromMessage : fallbackTs;
+		const timestampMs = parseTimestampMs(entry?.message?.timestamp, entry?.timestamp);
 		if (!Number.isFinite(timestampMs)) continue;
-		const messageDate = new Date(timestampMs).toISOString().slice(0, 10);
+		const messageDate = getLocalIsoDate(new Date(timestampMs));
 		if (messageDate < startDate || messageDate > endDate) continue;
 
 		messages.push({
