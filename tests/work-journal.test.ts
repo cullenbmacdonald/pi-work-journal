@@ -398,6 +398,30 @@ describe("extractMessagesFromSessionFile", () => {
 		expect(messages[1].text).toBe("hi there");
 	});
 
+	it("prefers message.timestamp when it is an ISO string", () => {
+		const preferredTs = "2026-05-22T00:10:00.000Z";
+		const filePath = createSessionFile("--project-a--", "session-iso-ts.jsonl", [
+			{
+				type: "message",
+				timestamp: "2026-05-21T23:59:00.000Z",
+				message: {
+					role: "user",
+					content: "utc timestamp should win",
+					timestamp: preferredTs,
+				},
+			},
+		]);
+
+		const preferredDate = new Date(preferredTs);
+		const targetDate = `${preferredDate.getFullYear()}-${String(preferredDate.getMonth() + 1).padStart(2, "0")}-${String(
+			preferredDate.getDate(),
+		).padStart(2, "0")}`;
+
+		const messages = testables.extractMessagesFromSessionFile(filePath, targetDate);
+		expect(messages).toHaveLength(1);
+		expect(messages[0].timestampMs).toBe(Date.parse(preferredTs));
+	});
+
 	it("ignores non-message entries", () => {
 		const base = Date.parse("2026-05-22T14:00:00.000Z");
 		const filePath = createSessionFile("--project-b--", "session2.jsonl", [
