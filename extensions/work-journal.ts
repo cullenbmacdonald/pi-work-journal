@@ -329,13 +329,24 @@ function getBranchMessages(ctx: ExtensionCommandContext): MessageSlice[] {
 	return messages;
 }
 
+function formatLocalTimestamp(ms: number): string {
+	const date = new Date(ms);
+	const y = date.getFullYear();
+	const m = String(date.getMonth() + 1).padStart(2, "0");
+	const d = String(date.getDate()).padStart(2, "0");
+	const hh = String(date.getHours()).padStart(2, "0");
+	const mm = String(date.getMinutes()).padStart(2, "0");
+	const ss = String(date.getSeconds()).padStart(2, "0");
+	return `${y}-${m}-${d} ${hh}:${mm}:${ss}`;
+}
+
 function buildSessionTranscript(messages: MessageSlice[], maxMessages = 40): string {
 	const recent = messages.slice(-maxMessages);
 	return recent
 		.map((m) => {
 			const clipped = m.text.length > 700 ? `${m.text.slice(0, 700)}\n... (truncated)` : m.text;
 			const source = m.sourceSession ? ` (${m.sourceSession})` : "";
-			return `[${new Date(m.timestampMs).toISOString()}]${source} ${m.role}:\n${clipped}`;
+			return `[${formatLocalTimestamp(m.timestampMs)}]${source} ${m.role}:\n${clipped}`;
 		})
 		.join("\n\n");
 }
